@@ -1,0 +1,269 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core hardened helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidOptString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidOptNonNegNumber(data, field, maxVal) {
+      return !(field in data) || (data[field] is number && data[field] >= 0 && data[field] <= maxVal);
+    }
+
+    function isValidOptNonNegInt(data, field, maxVal) {
+      return !(field in data) || (data[field] is int && data[field] >= 0 && data[field] <= maxVal);
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // Product validator
+    function isValidProduct(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.category is string && data.category in ['ENGINE_OIL', 'GEAR_OIL', 'HYDRAULIC', 'COOLANT', 'FILTER', 'ADDITIVE', 'OTHER'] &&
+        data.unit is string && data.unit in ['BOTTLE', 'LITER', 'GALLON', 'BARREL', 'PIECE'] &&
+        data.quantity is number && data.quantity >= 0 && data.quantity <= 1000000 &&
+        data.purchasePrice is number && data.purchasePrice >= 0 && data.purchasePrice <= 10000000 &&
+        data.salePrice is number && data.salePrice >= 0 && data.salePrice <= 10000000 &&
+        isValidOptString(data, 'brand', 60) &&
+        isValidOptString(data, 'viscosity', 30) &&
+        isValidOptNonNegNumber(data, 'volumeLiters', 500) &&
+        isValidOptNonNegNumber(data, 'minStockAlert', 100000) &&
+        isValidOptString(data, 'sku', 50) &&
+        isValidOptString(data, 'notes', 300) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // Contact validator
+    function isValidContact(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.type is string && data.type in ['CUSTOMER', 'SUPPLIER', 'BOTH'] &&
+        data.balance is number && data.balance >= 0 && data.balance <= 100000000 &&
+        isValidOptString(data, 'phone', 30) &&
+        isValidOptString(data, 'address', 200) &&
+        isValidOptString(data, 'vehicleInfo', 120) &&
+        isValidOptString(data, 'companyName', 120) &&
+        isValidOptString(data, 'notes', 400) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // Invoice validator
+    function isValidInvoice(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.invoiceNumber is string && data.invoiceNumber.size() >= 1 && data.invoiceNumber.size() <= 40 &&
+        data.type is string && data.type in ['SALE', 'PURCHASE'] &&
+        data.contactName is string && data.contactName.size() >= 1 && data.contactName.size() <= 120 &&
+        data.items is list && data.items.size() >= 1 && data.items.size() <= 50 &&
+        data.items[0] is map &&
+        data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 100000000 &&
+        data.discount is number && data.discount >= 0 && data.discount <= 100000000 &&
+        data.totalAmount is number && data.totalAmount >= 0 && data.totalAmount <= 100000000 &&
+        data.paidAmount is number && data.paidAmount >= 0 && data.paidAmount <= 100000000 &&
+        data.remainingAmount is number && data.remainingAmount >= 0 && data.remainingAmount <= 100000000 &&
+        data.paymentMethod is string && data.paymentMethod in ['CASH', 'CARD', 'TRANSFER', 'CREDIT'] &&
+        data.status is string && data.status in ['PAID', 'PARTIAL', 'UNPAID'] &&
+        isValidOptString(data, 'contactId', 128) &&
+        isValidOptString(data, 'vehiclePlate', 40) &&
+        isValidOptNonNegInt(data, 'mileageKm', 5000000) &&
+        isValidOptString(data, 'notes', 400) &&
+        isValidOptString(data, 'createdByUsername', 60) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // Cash movement validator
+    function isValidCashMovement(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.type is string && data.type in ['IN', 'OUT'] &&
+        data.category is string && data.category in ['SALE', 'PURCHASE', 'EXPENSE', 'DEBT_COLLECTION', 'SUPPLIER_PAYMENT', 'SALARY', 'RENT', 'CAPITAL', 'WITHDRAWAL', 'OTHER'] &&
+        data.amount is number && data.amount > 0 && data.amount <= 100000000 &&
+        data.paymentMethod is string && data.paymentMethod in ['CASH', 'CARD', 'TRANSFER'] &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 200 &&
+        isValidOptString(data, 'referenceId', 128) &&
+        isValidOptString(data, 'referenceLabel', 80) &&
+        isValidOptString(data, 'createdByUsername', 60) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // Staff user & permissions validator
+    function isValidStaffUser(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.username is string && data.username.size() >= 2 && data.username.size() <= 40 &&
+        isValidOptString(data, 'displayName', 80) &&
+        data.role is string && data.role in ['OWNER', 'MANAGER', 'CASHIER', 'STOREKEEPER', 'CUSTOM'] &&
+        data.active is bool &&
+        isValidOptString(data, 'pinHash', 128) &&
+        data.canViewDashboard is bool &&
+        data.canManageInventory is bool &&
+        data.canAdjustStock is bool &&
+        data.canCreateSales is bool &&
+        data.canCreatePurchases is bool &&
+        data.canDeleteInvoices is bool &&
+        data.canViewCash is bool &&
+        data.canManageCash is bool &&
+        data.canManageContacts is bool &&
+        data.canManageSettings is bool &&
+        data.canManageUsers is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // Shop settings validator
+    function isValidShopSettings(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.shopName is string && data.shopName.size() >= 1 && data.shopName.size() <= 100 &&
+        data.currency is string && data.currency.size() >= 1 && data.currency.size() <= 15 &&
+        data.nextSaleSeq is int && data.nextSaleSeq >= 1 && data.nextSaleSeq <= 9999999 &&
+        data.nextPurchaseSeq is int && data.nextPurchaseSeq >= 1 && data.nextPurchaseSeq <= 9999999 &&
+        isValidOptString(data, 'ownerName', 100) &&
+        isValidOptString(data, 'phone', 30) &&
+        isValidOptString(data, 'address', 200) &&
+        isValidOptString(data, 'invoiceFooter', 200) &&
+        isValidOptString(data, 'taxNumber', 50) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    match /users/{userId} {
+      // Products subcollection
+      match /products/{productId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(productId);
+        allow create: if isOwner(userId) && isValidId(productId) &&
+          incoming().keys().hasAll(['userId', 'name', 'category', 'unit', 'quantity', 'purchasePrice', 'salePrice', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'name', 'brand', 'category', 'viscosity', 'unit', 'volumeLiters', 'quantity', 'minStockAlert', 'purchasePrice', 'salePrice', 'sku', 'notes', 'createdAt', 'updatedAt']) &&
+          isValidProduct(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(productId) &&
+          isValidProduct(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'brand', 'category', 'viscosity', 'unit', 'volumeLiters', 'quantity', 'minStockAlert', 'purchasePrice', 'salePrice', 'sku', 'notes', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['quantity', 'purchasePrice', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['quantity', 'updatedAt'])
+          );
+        allow delete: if isOwner(userId) && isValidId(productId);
+      }
+
+      // Contacts subcollection
+      match /contacts/{contactId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(contactId);
+        allow create: if isOwner(userId) && isValidId(contactId) &&
+          incoming().keys().hasAll(['userId', 'name', 'type', 'balance', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'name', 'type', 'phone', 'address', 'vehicleInfo', 'companyName', 'balance', 'notes', 'createdAt', 'updatedAt']) &&
+          isValidContact(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(contactId) &&
+          isValidContact(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'type', 'phone', 'address', 'vehicleInfo', 'companyName', 'balance', 'notes', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['balance', 'updatedAt'])
+          );
+        allow delete: if isOwner(userId) && isValidId(contactId);
+      }
+
+      // Invoices subcollection
+      match /invoices/{invoiceId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(invoiceId);
+        allow create: if isOwner(userId) && isValidId(invoiceId) &&
+          incoming().keys().hasAll(['userId', 'invoiceNumber', 'type', 'contactName', 'items', 'subtotal', 'discount', 'totalAmount', 'paidAmount', 'remainingAmount', 'paymentMethod', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'invoiceNumber', 'type', 'contactId', 'contactName', 'vehiclePlate', 'mileageKm', 'items', 'subtotal', 'discount', 'totalAmount', 'paidAmount', 'remainingAmount', 'paymentMethod', 'status', 'notes', 'createdByUsername', 'createdAt', 'updatedAt']) &&
+          isValidInvoice(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(invoiceId) &&
+          isValidInvoice(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().invoiceNumber == existing().invoiceNumber &&
+          incoming().type == existing().type &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['paidAmount', 'remainingAmount', 'status', 'notes', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(invoiceId);
+      }
+
+      // Cash movements subcollection
+      match /cash_movements/{movementId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(movementId);
+        allow create: if isOwner(userId) && isValidId(movementId) &&
+          incoming().keys().hasAll(['userId', 'type', 'category', 'amount', 'paymentMethod', 'description', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'type', 'category', 'amount', 'paymentMethod', 'description', 'referenceId', 'referenceLabel', 'createdByUsername', 'createdAt', 'updatedAt']) &&
+          isValidCashMovement(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(movementId) &&
+          isValidCashMovement(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['category', 'amount', 'paymentMethod', 'description', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(movementId);
+      }
+
+      // Staff users & permissions subcollection
+      match /staff_users/{staffId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(staffId);
+        allow create: if isOwner(userId) && isValidId(staffId) &&
+          incoming().keys().hasAll(['userId', 'username', 'role', 'active', 'canViewDashboard', 'canManageInventory', 'canAdjustStock', 'canCreateSales', 'canCreatePurchases', 'canDeleteInvoices', 'canViewCash', 'canManageCash', 'canManageContacts', 'canManageSettings', 'canManageUsers', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'username', 'displayName', 'role', 'active', 'pinHash', 'canViewDashboard', 'canManageInventory', 'canAdjustStock', 'canCreateSales', 'canCreatePurchases', 'canDeleteInvoices', 'canViewCash', 'canManageCash', 'canManageContacts', 'canManageSettings', 'canManageUsers', 'createdAt', 'updatedAt']) &&
+          isValidStaffUser(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(staffId) &&
+          isValidStaffUser(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['username', 'displayName', 'role', 'active', 'pinHash', 'canViewDashboard', 'canManageInventory', 'canAdjustStock', 'canCreateSales', 'canCreatePurchases', 'canDeleteInvoices', 'canViewCash', 'canManageCash', 'canManageContacts', 'canManageSettings', 'canManageUsers', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(staffId);
+      }
+
+      // Shop settings subcollection
+      match /settings/{settingId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(settingId);
+        allow create: if isOwner(userId) && isValidId(settingId) &&
+          incoming().keys().hasAll(['userId', 'shopName', 'currency', 'nextSaleSeq', 'nextPurchaseSeq', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'shopName', 'ownerName', 'phone', 'address', 'currency', 'invoiceFooter', 'taxNumber', 'nextSaleSeq', 'nextPurchaseSeq', 'createdAt', 'updatedAt']) &&
+          isValidShopSettings(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(settingId) &&
+          isValidShopSettings(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['shopName', 'ownerName', 'phone', 'address', 'currency', 'invoiceFooter', 'taxNumber', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['nextSaleSeq', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['nextPurchaseSeq', 'updatedAt'])
+          );
+        allow delete: if false;
+      }
+    }
+  }
+}

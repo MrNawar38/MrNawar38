@@ -1,0 +1,6 @@
+{
+  "name": "زيوت بلس",
+  "description": "تطبيق متخصص لإدارة محل بيع زيوت المركبات: متابعة المخزون والمبيعات والمشتريات وحركات النقدية وإصدار الفواتير وإدارة العملاء والموردين.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,165 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "Vehicle oil shop inventory product (engine oil, gear oil, coolant, filter, additive).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "name": { "type": "string", "description": "Product name." },
+        "brand": { "type": "string", "description": "Brand or manufacturer." },
+        "category": { "type": "string", "enum": ["ENGINE_OIL", "GEAR_OIL", "HYDRAULIC", "COOLANT", "FILTER", "ADDITIVE", "OTHER"] },
+        "viscosity": { "type": "string", "description": "Oil viscosity grade e.g. 5W-30." },
+        "unit": { "type": "string", "enum": ["BOTTLE", "LITER", "GALLON", "BARREL", "PIECE"] },
+        "volumeLiters": { "type": "number", "description": "Package volume in liters." },
+        "quantity": { "type": "number", "description": "Current stock quantity." },
+        "minStockAlert": { "type": "number", "description": "Low stock threshold." },
+        "purchasePrice": { "type": "number", "description": "Unit purchase cost." },
+        "salePrice": { "type": "number", "description": "Unit selling price." },
+        "sku": { "type": "string", "description": "Optional product code or barcode." },
+        "notes": { "type": "string", "description": "Optional notes." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on last update." }
+      },
+      "required": ["userId", "name", "category", "unit", "quantity", "purchasePrice", "salePrice", "createdAt", "updatedAt"]
+    },
+    "Contact": {
+      "title": "Contact",
+      "description": "Customer or supplier directory record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "type": { "type": "string", "enum": ["CUSTOMER", "SUPPLIER", "BOTH"] },
+        "phone": { "type": "string" },
+        "address": { "type": "string" },
+        "vehicleInfo": { "type": "string" },
+        "companyName": { "type": "string" },
+        "balance": { "type": "number", "description": "Outstanding balance owed (receivable for customer, payable for supplier)." },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "type", "balance", "createdAt", "updatedAt"]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "Sales or purchase invoice with bounded embedded line items.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "invoiceNumber": { "type": "string" },
+        "type": { "type": "string", "enum": ["SALE", "PURCHASE"] },
+        "contactId": { "type": "string" },
+        "contactName": { "type": "string" },
+        "vehiclePlate": { "type": "string" },
+        "mileageKm": { "type": "integer" },
+        "items": { "type": "array", "description": "Bounded list of 1..50 line item maps." },
+        "subtotal": { "type": "number" },
+        "discount": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "paidAmount": { "type": "number" },
+        "remainingAmount": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["CASH", "CARD", "TRANSFER", "CREDIT"] },
+        "status": { "type": "string", "enum": ["PAID", "PARTIAL", "UNPAID"] },
+        "notes": { "type": "string" },
+        "createdByUsername": { "type": "string", "description": "Optional staff username who issued the invoice." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "invoiceNumber", "type", "contactName", "items", "subtotal", "discount", "totalAmount", "paidAmount", "remainingAmount", "paymentMethod", "status", "createdAt", "updatedAt"]
+    },
+    "CashMovement": {
+      "title": "CashMovement",
+      "description": "Cash register inflow or outflow transaction.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "type": { "type": "string", "enum": ["IN", "OUT"] },
+        "category": { "type": "string", "enum": ["SALE", "PURCHASE", "EXPENSE", "DEBT_COLLECTION", "SUPPLIER_PAYMENT", "SALARY", "RENT", "CAPITAL", "WITHDRAWAL", "OTHER"] },
+        "amount": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["CASH", "CARD", "TRANSFER"] },
+        "description": { "type": "string" },
+        "referenceId": { "type": "string" },
+        "referenceLabel": { "type": "string" },
+        "createdByUsername": { "type": "string", "description": "Optional staff username who recorded the movement." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "category", "amount", "paymentMethod", "description", "createdAt", "updatedAt"]
+    },
+    "ShopSettings": {
+      "title": "ShopSettings",
+      "description": "Shop profile, currency, and invoice numbering configuration.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "shopName": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "phone": { "type": "string" },
+        "address": { "type": "string" },
+        "currency": { "type": "string" },
+        "invoiceFooter": { "type": "string" },
+        "taxNumber": { "type": "string" },
+        "nextSaleSeq": { "type": "integer" },
+        "nextPurchaseSeq": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "shopName", "currency", "nextSaleSeq", "nextPurchaseSeq", "createdAt", "updatedAt"]
+    },
+    "StaffUser": {
+      "title": "StaffUser",
+      "description": "Shop staff username, role, optional hashed PIN, and granular permissions.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "username": { "type": "string" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["OWNER", "MANAGER", "CASHIER", "STOREKEEPER", "CUSTOM"] },
+        "active": { "type": "boolean" },
+        "pinHash": { "type": "string", "description": "Optional salted SHA-256 hash of quick-switch PIN." },
+        "canViewDashboard": { "type": "boolean" },
+        "canManageInventory": { "type": "boolean" },
+        "canAdjustStock": { "type": "boolean" },
+        "canCreateSales": { "type": "boolean" },
+        "canCreatePurchases": { "type": "boolean" },
+        "canDeleteInvoices": { "type": "boolean" },
+        "canViewCash": { "type": "boolean" },
+        "canManageCash": { "type": "boolean" },
+        "canManageContacts": { "type": "boolean" },
+        "canManageSettings": { "type": "boolean" },
+        "canManageUsers": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "username", "role", "active", "canViewDashboard", "canManageInventory", "canAdjustStock", "canCreateSales", "canCreatePurchases", "canDeleteInvoices", "canViewCash", "canManageCash", "canManageContacts", "canManageSettings", "canManageUsers", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Shop owner inventory items."
+    },
+    "/users/{userId}/contacts/{contactId}": {
+      "schema": { "$ref": "#/entities/Contact" },
+      "description": "Shop owner customers and suppliers."
+    },
+    "/users/{userId}/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/Invoice" },
+      "description": "Shop owner sales and purchase invoices."
+    },
+    "/users/{userId}/cash_movements/{movementId}": {
+      "schema": { "$ref": "#/entities/CashMovement" },
+      "description": "Shop owner cash register inflows and outflows."
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/ShopSettings" },
+      "description": "Shop owner settings and invoice numbering."
+    },
+    "/users/{userId}/staff_users/{staffId}": {
+      "schema": { "$ref": "#/entities/StaffUser" },
+      "description": "Shop staff usernames, roles, and granular permissions."
+    }
+  }
+}
